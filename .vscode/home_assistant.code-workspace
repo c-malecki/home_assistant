@@ -1,0 +1,42 @@
+{
+  "folders": [
+    {
+      "path": "..",
+      "name": "Home Assistant",
+      "settings": {
+        "files.exclude": {
+          "temperature_sensor": true
+        }
+      }
+    },
+    {
+      "path": "../temperature_sensor",
+      "name": "Temp Sensor",
+      "settings": {
+        "clangd.arguments": [
+          "--background-index",
+          "--query-driver=**",
+          "--compile-commands-dir=${env:HOME}/Projects/home_assistant/temperature_sensor/build"
+        ]
+      }
+    },
+    {
+      "path": "../central_hub",
+      "name": "Central Hub",
+      "settings": {
+        "clangd.arguments": [
+          "--background-index",
+          "--query-driver=**",
+          "--compile-commands-dir=${env:HOME}/Projects/home_assistant/central_hub/build"
+        ]
+      }
+    }
+  ],
+  "settings": {
+    "clangd.path": "${env:HOME}/.espressif/tools/esp-clang/esp-20.1.1_20250829/esp-clang/bin/clangd",
+    "clangd.arguments": [
+      "--background-index",
+      "--query-driver=**"
+    ]
+  }
+}
