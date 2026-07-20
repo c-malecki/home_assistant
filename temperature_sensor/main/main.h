@@ -22,6 +22,11 @@
 #define SENSOR_CMD_SOFT_RESET_MSB (0x30)
 #define SENSOR_CMD_SOFT_RESET_LSB (0xA2)
 
+#define BATTERY_ADC_CH ADC_CHANNEL_1
+#define ADC_MAX_VAL 4095.0f // 12-bit max
+#define VOLTAGE_DIVIDER_FACTOR 2.0f // Adjust based on your breadboard resistors
+#define BAT_SAMPLE_COUNT 8
+
 typedef struct
 {
     SemaphoreHandle_t data_mutex;
