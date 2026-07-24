@@ -11,7 +11,7 @@
     },
     {
       "path": "../temperature_sensor",
-      "name": "Temp Sensor",
+      "name": "temperature_sensor",
       "settings": {
         "clangd.arguments": [
           "--background-index",
@@ -22,7 +22,7 @@
     },
     {
       "path": "../central_hub",
-      "name": "Central Hub",
+      "name": "central_hub",
       "settings": {
         "clangd.arguments": [
           "--background-index",

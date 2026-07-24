@@ -5,5 +5,6 @@
     "--background-index",
     "--query-driver=**",
     "--compile-commands-dir=${env:HOME}/Projects/home_assistant/build"
-  ]
+  ],
+  "editor.formatOnSave": true
 }

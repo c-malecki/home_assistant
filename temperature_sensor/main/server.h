@@ -2,10 +2,19 @@
 #define __SERVER_H_
 
 #include "esp_err.h"
-#include "sensor.h"
+#include "esp_err.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/projdefs.h"
 #include "freertos/semphr.h"
+#include "freertos/task.h"
+#include "host/ble_gatt.h"
+#include "host/ble_hs.h"
+#include "nimble/nimble_port.h"
+#include "nimble/nimble_port_freertos.h"
+#include "services/gap/ble_svc_gap.h"
+#include "services/gatt/ble_svc_gatt.h"
+#include "stdint.h"
+#include "state.h"
 
 #define BLE_SVC_UUID (0x1100)
 #define BLE_CHAR_UUID (0x1101)

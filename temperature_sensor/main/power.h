@@ -2,6 +2,20 @@
 #define __POWER_H_
 
 #include "esp_err.h"
+#include "driver/gpio.h"
+#include "driver/i2c_master.h"
+#include "esp_adc/adc_oneshot.h"
+#include "esp_err.h"
+#include "esp_log.h"
+#include "esp_sleep.h"
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/projdefs.h"
+#include "freertos/semphr.h"
+#include "freertos/task.h"
+#include "host/ble_hs.h"
+#include "nimble/nimble_port.h"
+#include "state.h"
 
 #define GPIO_POWER_BUTTON (1) // D1
 #define POWER_DEBOUNCE_TIME_MS 300

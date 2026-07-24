@@ -1,29 +1,16 @@
 #include "server.h"
-#include "esp_err.h"
-#include "freertos/FreeRTOS.h"
-#include "freertos/projdefs.h"
-#include "freertos/semphr.h"
-#include "freertos/task.h"
-#include "host/ble_gatt.h"
-#include "host/ble_hs.h"
-#include "nimble/nimble_port.h"
-#include "nimble/nimble_port_freertos.h"
-#include "sensor.h"
-#include "services/gap/ble_svc_gap.h"
-#include "services/gatt/ble_svc_gatt.h"
-#include "stdint.h"
+#include "state.h"
+
+static uint8_t ble_own_addr_type;
+static uint16_t ble_val_handle;
+
+static void ble_stack_sync_cb(void);
+static void ble_stack_reset_cb(int reason);
 
 static void ble_advertise(void);
 static int ble_access_cb(uint16_t conn_handle, uint16_t attr_handle,
                          struct ble_gatt_access_ctxt *ctxt, void *arg);
 static int ble_gap_event_cb(struct ble_gap_event *event, void *arg);
-static void ble_stack_sync_cb(void);
-static void ble_stack_reset_cb(int reason);
-
-static uint8_t ble_connected_to_hub;
-static uint16_t ble_conn_handle;
-static uint16_t ble_val_handle;
-static uint8_t ble_own_addr_type;
 
 static const struct ble_gatt_svc_def gatt_svcs[] = {
     {.type = BLE_GATT_SVC_TYPE_PRIMARY,
@@ -118,21 +105,23 @@ static void ble_advertise(void) {
 
 static int ble_access_cb(uint16_t conn_handle, uint16_t attr_handle,
                          struct ble_gatt_access_ctxt *ctxt, void *arg) {
-  //   Server_t *server = (Server_t *)arg;
-
   char tx_buffer[32];
 
   switch (ctxt->op) {
   case BLE_GATT_ACCESS_OP_READ_CHR:
 
-    // if (xSemaphoreTake(server->data_mutex, pdMS_TO_TICKS(50)) != pdTRUE) {
-    //   return BLE_ATT_ERR_UNLIKELY;
-    // }
+    if (!State_SemCanTake()) {
+      return BLE_ATT_ERR_UNLIKELY;
+    }
 
-    // snprintf(tx_buffer, sizeof(tx_buffer), "%.2f",
-    // server->sensor->last_temp); xSemaphoreGive(server->data_mutex);
-    // ESP_LOGI("", "temp: %s", tx_buffer);
-    // os_mbuf_append(ctxt->om, tx_buffer, strlen(tx_buffer));
+    Sensor_t sensor;
+    State_GetSensor(&sensor);
+    float temp = sensor.last_temp_value;
+
+    snprintf(tx_buffer, sizeof(tx_buffer), "%.2f", temp);
+    State_SemGive();
+    printf("temp: %sF\n", tx_buffer);
+    os_mbuf_append(ctxt->om, tx_buffer, strlen(tx_buffer));
 
     return 0;
 
@@ -156,16 +145,15 @@ static int ble_gap_event_cb(struct ble_gap_event *event, void *arg) {
   switch (event->type) {
   case BLE_GAP_EVENT_CONNECT:
     if (event->connect.status == 0) {
-      ble_connected_to_hub = 1;
-      ble_conn_handle = event->connect.conn_handle;
+      State_SetServer(1, event->connect.conn_handle, ble_val_handle);
     } else {
       ble_advertise();
     }
     return 0;
 
   case BLE_GAP_EVENT_DISCONNECT:
-    ble_connected_to_hub = 0;
-    ble_conn_handle = 0;
+    State_SetServer(0, 0, ble_val_handle);
+
     ble_advertise();
     return 0;
 
@@ -188,7 +176,7 @@ static void ble_stack_sync_cb(void) {
   uint8_t addr_val[6] = {0};
   err = ble_hs_id_copy_addr(ble_own_addr_type, addr_val, NULL);
   if (err != 0) {
-    ESP_LOGI("", "Failed to copy address; err=%d", err);
+    ESP_LOGI("", "Failed to copy address; err=%d\n", err);
     return;
   }
 

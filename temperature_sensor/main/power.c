@@ -1,25 +1,34 @@
 #include "power.h"
-#include "driver/gpio.h"
-#include "esp_adc/adc_oneshot.h"
-#include "esp_err.h"
-#include "esp_log.h"
-#include "esp_sleep.h"
-#include "esp_timer.h"
-#include "freertos/FreeRTOS.h"
-#include "freertos/projdefs.h"
-#include "freertos/semphr.h"
-#include "freertos/task.h"
 
 static QueueHandle_t power_evt_queue = NULL;
-void deep_sleep(void);
+static adc_oneshot_unit_handle_t adc_handle;
+static float current_voltage;
 
 static void IRAM_ATTR power_isr_handler(void *arg) {
   uint32_t gpio_num = (uint32_t)arg;
   xQueueSendFromISR(power_evt_queue, &gpio_num, NULL);
 }
 
-static adc_oneshot_unit_handle_t adc_handle;
-static float current_voltage;
+static void deep_sleep(void) {
+  i2c_master_bus_handle_t i2c_handle;
+  State_GetI2CBus(&i2c_handle);
+
+  if (ble_gap_adv_active()) {
+    ble_gap_adv_stop();
+  }
+  nimble_port_stop();
+  nimble_port_deinit();
+
+  if (i2c_handle != NULL) {
+    i2c_del_master_bus(i2c_handle);
+  }
+
+  vTaskDelay(pdMS_TO_TICKS(100));
+
+  esp_sleep_enable_gpio_wakeup();
+
+  esp_deep_sleep_start();
+}
 
 static void battery_monitor_task(void *arg) {
   while (1) {
@@ -37,25 +46,23 @@ static void battery_monitor_task(void *arg) {
 
       current_voltage = pin_v * 2.0f;
     }
-    printf("bat: %.02f", current_voltage);
+    printf("bat: %.02fV\n", current_voltage);
     vTaskDelay(pdMS_TO_TICKS(5000));
   }
 }
 
 static void sleep_button_task(void *arg) {
   uint32_t io_num;
-  int64_t last_power_press = 0;
+  int64_t last_press = 0;
 
   while (1) {
     if (xQueueReceive(power_evt_queue, &io_num, portMAX_DELAY)) {
       int64_t current_time = esp_timer_get_time() / 1000;
 
       if (io_num == GPIO_POWER_BUTTON) {
-        // Software debounce filter
-        if ((current_time - last_power_press) > POWER_DEBOUNCE_TIME_MS) {
-          // Double check if the button is physically held down (LOW)
+        if ((current_time - last_press) > POWER_DEBOUNCE_TIME_MS) {
           if (gpio_get_level(io_num) == 0) {
-            last_power_press = current_time;
+            last_press = current_time;
             deep_sleep();
           }
         }
@@ -88,6 +95,7 @@ esp_err_t Power_Init(void) {
               NULL);
 
   // deep sleep button
+
   gpio_config_t io_conf = {.pin_bit_mask = INPUT_PIN_MASK,
                            .mode = GPIO_MODE_INPUT,
                            .pull_up_en = GPIO_PULLUP_ENABLE,
@@ -109,29 +117,4 @@ esp_err_t Power_Init(void) {
   err = gpio_isr_handler_add(GPIO_POWER_BUTTON, power_isr_handler,
                              (void *)GPIO_POWER_BUTTON);
   return err;
-}
-
-void deep_sleep(void) {
-  // 1. Stop BLE advertising and shut down the NimBLE host stack cleanly
-  //   if (ble_gap_adv_active()) {
-  //     ble_gap_adv_stop();
-  //   }
-  //   nimble_port_stop();
-  //   nimble_port_deinit();
-
-  // 2. Delete the I2C master bus to release the SDA/SCL pins into a neutral
-  // state
-  //   if (app.i2c_bus_handle != NULL) {
-  //     i2c_del_master_bus(app.i2c_bus_handle);
-  //   }
-
-  //   vTaskDelay(pdMS_TO_TICKS(100)); // Allow logging prints to flush over
-  //   UART
-
-  // 3. Configure the low-power RTC system to look for a LOW signal on GPIO 1
-  // (D1)
-  //   esp_sleep_enable_gpio_wakeup();
-
-  // 4. Drop current consumption down to microamps and power off the main core
-  //   esp_deep_sleep_start();
 }
